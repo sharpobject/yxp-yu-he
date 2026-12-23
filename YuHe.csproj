@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net40</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Version>0.1.0</Version>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>plugins/</OutputPath>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <FrameworkPathOverride>$(Managed)</FrameworkPathOverride>
+    <NoWarn>CS1701;CS1702;CS8002</NoWarn>
+    <NuGetAudit>false</NuGetAudit>
+    <Optimize>true</Optimize>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs;.build/EngravingTabArt.cs" />
+    <Reference Include=".build/DarkSun.HotUpdate.dll;$(SdkRoot)/sdk/net40/Yx.ModSdk.Core.dll;$(SdkRoot)/sdk/net40/Yx.ModSdk.dll" Private="false" />
+    <Reference Include="$(Managed)/*.dll" Exclude="$(Managed)/DarkSun.HotUpdate.dll;$(Managed)/Yx.*.dll" Private="false" />
+  </ItemGroup>
+</Project>

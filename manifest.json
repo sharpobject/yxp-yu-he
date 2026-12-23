@@ -1,0 +1,10 @@
+{
+  "id": "com.sharpobject.yuhe",
+  "name": "俞鹤，求你别搞我了！",
+  "version": "0.1.0",
+  "author": "sharpobject",
+  "description": "Click Yu He's recipes, Spirit Feather or Spring Course Tea to choose cards safely. Adds spending warnings, visual hand sorting, engraving tabs, Switch controls and copy previews.",
+  "sdkVersion": ">=1.0.0 <2.0.0",
+  "entry": "plugins/YuHe.dll",
+  "entryType": "YuHe.Mod"
+}

@@ -1,0 +1,11 @@
+.build/
+bin/
+obj/
+plugins/
+dist/
+refs/
+*.dll
+*.pdb
+*.zip
+.DS_Store
+__pycache__/
