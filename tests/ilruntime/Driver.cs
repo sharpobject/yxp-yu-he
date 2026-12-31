@@ -21,7 +21,7 @@ public static class SdkDriver
         IlRuntimeAccess.Domain = domain;
         SdkRuntime.Initialize(Now);
         SdkRuntime.HookInstaller = HookInstaller.Apply;
-        SdkRuntime.GameVersion = "1.7.15";
+        SdkRuntime.GameVersion = "1.8.4";
         var runtime = SdkRuntime.Host.Register(id, version, entry, new Dictionary<string, object>());
         SdkRuntime.Host.LoadAll(SdkRuntime.CreateInstance);
         Require(runtime.State == "running", "SDK load failed: " + runtime.LastError + "\n" + SdkRuntime.Log.Drain());
@@ -33,12 +33,17 @@ public static class SdkDriver
             for (int i = 0; i < site.HandlerCount; i++) sites.Add(site.Key);
         }
         Require(sites.Count > 0, "No hooks");
-        string checks = Rules.Run();
+        return Rules.Run() + "\n" + string.Join("\n", sites.ToArray());
+    }
+
+    public static string TestPickerAndDisable(string id)
+    {
+        string checks = Rules.TestPicker();
         Require(SdkRuntime.Host.SoftDisable(id, "offline test complete"), "Failed SDK disable");
         foreach (var site in SdkRuntime.Hooks.Sites)
             Require(site.HandlerCount == 0, "Remaining handlers at " + site.Key);
         Require(SdkRuntime.Queue.TimerCount == 0 && SdkRuntime.Queue.FrameCount == 0, "Leftover SDK callbacks");
-        return checks + "\n" + string.Join("\n", sites.ToArray());
+        return checks;
     }
 
     // The SDK's skip path must pass a valid return value back to each caller.

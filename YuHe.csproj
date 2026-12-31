@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net40</TargetFramework>
     <LangVersion>7.3</LangVersion>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>none</DebugType>
     <EnableDefaultItems>false</EnableDefaultItems>

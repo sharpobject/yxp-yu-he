@@ -15,7 +15,8 @@ if (args[0] == "reference")
     foreach (var t in input.GetTypes())
     {
         if (t.Name is not ("YuHePayload" or "Choice" or "HandCopyPayload" or
-            "CardItem" or "PlayerSelfInfoItem" or "CardPanel")) continue;
+            "CardItem" or "PlayerSelfInfoItem" or "CardPanel" or "CardSelectionPanel" or
+            "ILRSubPanelBase" or "BattleCardClassification")) continue;
         if (t.IsNested) t.IsNestedPublic = true;
         else t.IsPublic = true;
         foreach (var field in t.Fields) field.IsPublic = true;
@@ -65,11 +66,12 @@ try
         throw new InvalidDataException("SDK registrations differ from build.py hook audit.\n" +
             "Expected " + string.Join(", ", expected) + "\nActual " + string.Join(", ", actual));
     Console.WriteLine($"PASS {lines[0]}");
-    Console.WriteLine($"PASS SDK load and disable, {actual.Length} registrations");
-
-    // Only after running the rules and disabling the plugin, skip scene-bound
-    // game initializers during prewarm and the synthetic skip-path probes.
+    // The picker callbacks refer to Unity's scene and GameClientUtil.
+    // Binding those methods would otherwise initialize a real game client.
     SuppressStaticConstructor(domain, true);
+    var picker = domain.Invoke("SdkDriver", "TestPickerAndDisable", null, args[7]);
+    Console.WriteLine($"PASS {picker}");
+    Console.WriteLine($"PASS SDK load and disable, {actual.Length} registrations");
     using var module = ModuleDefinition.ReadModule(plugin);
     int count = 0;
     foreach (var type in module.GetTypes().Where(t => t.Name != "<Module>" && !t.HasGenericParameters))

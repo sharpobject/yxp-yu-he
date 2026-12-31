@@ -11,10 +11,12 @@ from shutil import copyfile
 here = Path(__file__).resolve().parent
 root = here.parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--sdk", type=Path, required=True, help="Airexplosion/yixianpai-mod-sdk checkout")
-parser.add_argument("--refs", type=Path, required=True, help="Private retail 27467814 game references")
+host = parser.add_mutually_exclusive_group(required=True)
+host.add_argument("--sdk", type=Path, help="Airexplosion/yixianpai-mod-sdk checkout")
+host.add_argument("--runtime", type=Path, help="Manager resources/runtime directory")
+parser.add_argument("--refs", type=Path, required=True, help="Private retail 27809384 game references")
 args = parser.parse_args()
-sdk = args.sdk.resolve() / "sdk" / "net40"
+sdk = args.runtime.resolve() if args.runtime else args.sdk.resolve() / "sdk" / "net40"
 refs = args.refs.resolve()
 managed = refs / "managed" if (refs / "managed").is_dir() else refs
 game = refs / "DarkSun.HotUpdate.dll"
@@ -25,9 +27,9 @@ hooks = root / ".build" / "hooks.txt"
 if not plugin.is_file() or not hooks.is_file():
     raise SystemExit("Run build.py first.")
 if not game.is_file() or hashlib.sha256(game.read_bytes()).hexdigest() != (
-    "525135e94285646e5c9c8a45115da2395385f2fb0343ada0db88c943f8215d9f"
+    "39b1abc2d3ce90ba50f01a58e6cd7212c0076da3075a10e4f388185948e11e55"
 ):
-    raise SystemExit("Supply the original retail build 27467814 DarkSun.HotUpdate.dll.")
+    raise SystemExit("Supply the original retail build 27809384 DarkSun.HotUpdate.dll.")
 if not (managed / "ILRuntime.dll").is_file() or not (sdk / "Yx.ModSdk.dll").is_file():
     raise SystemExit("Missing ILRuntime or SDK assemblies.")
 
@@ -63,7 +65,8 @@ with tempfile.TemporaryDirectory() as directory:
     driver = temp / "Driver.dll"
     run(compiler, "/nologo", "/nostdlib+", "/target:library", "/langversion:7.3",
         "/optimize+", "/out:" + str(driver), *("/reference:" + str(dll) for dll in libraries),
-        here / "Driver.cs", here / "Rules.cs")
-    print("Testing", plugin.name, hashlib.sha256(plugin.read_bytes()).hexdigest(), flush=True)
+        here / "Driver.cs", here / "Rules.cs", here / "Picker.cs")
+    for assembly in (game, sdk / "Yx.ModSdk.Core.dll", sdk / "Yx.ModSdk.dll", plugin):
+        print("Testing", assembly.name, hashlib.sha256(assembly.read_bytes()).hexdigest(), flush=True)
     run(runner, "test", game, managed, sdk, plugin, driver, hooks,
         manifest["id"], manifest["version"], manifest["entryType"])

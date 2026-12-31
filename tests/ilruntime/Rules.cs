@@ -7,7 +7,7 @@ using Yx.Shared;
 using Row = CardSelectionCell.CellData;
 using Choice = YuHePayload.Choice;
 
-public static class Rules
+public static partial class Rules
 {
     static int checks;
 
@@ -107,8 +107,18 @@ public static class Rules
         Check(!YuHePayload.ProtectedPair(feather1, ordinary), "basic feather");
         Check(YuHePayload.FindMaterial(null, cards, 1, out var zone, out int slot) == 1 && slot == 0 && zone == CardPosition.Hand, "tea hand");
         Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot) == 10381 && slot == 4 && zone == CardPosition.Hand, "hand lv2");
+        Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot, 10381) == 10381 &&
+              zone == CardPosition.Hand && slot == 4, "Feather pair uses the first level 2");
         hand.RemoveAt(4);
+        var second = Card(10381, 2);
+        second.cardInfo.position = CardPosition.Used;
+        used.Add(second);
         Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot) == 20381 && slot == 3 && zone == CardPosition.Hand, "hand before deck");
+        Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot, 10381) == 10381 &&
+              slot == 7 && zone == CardPosition.Used, "pair skips the level 3 in hand");
+        Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot, ordinary.cardInfo.id) == 20381 &&
+              slot == 3 && zone == CardPosition.Hand, "ordinary upgrade retains the hand level 3");
+        used.RemoveAt(1);
         hand.RemoveAt(3);
         Check(YuHePayload.FindMaterial(null, cards, 381, out zone, out slot) == 10381 && slot == 7 && zone == CardPosition.Used, "deck sparse slot");
         Check(!YuHePayload.UpgradeTarget(1, 1) && YuHePayload.UpgradeTarget(ordinary.cardInfo.id, 1), "tea allows ordinary upgrade");
@@ -121,6 +131,23 @@ public static class Rules
         Check(YuHePayload.UpgradeTarget(ordinary.cardInfo.id, 10381), "agility");
         ordinary.cardConfig.noUpgrade = true;
         Check(!YuHePayload.UpgradeTarget(ordinary.cardInfo.id, 1) && !YuHePayload.UpgradeTarget(ordinary.cardInfo.id, 10381), "cannot upgrade");
+    }
+
+    static void CheckGu(PlayerSelfInfoItem self)
+    {
+        // The game now checks for a mixed-phase Gu upgrade before elixirs.
+        // The mod's earlier drop hook must leave both drag directions alone.
+        strategy = 36001;
+        var higher = Card(1000011, 0, Level.ZhuJi);
+        var lower = Card(1020012, 1, Level.LianQi);
+        higher.cardConfig.name = "甲蛊";
+        lower.cardConfig.name = "乙蛊";
+        Check(BattleCardClassification.IsGu(higher.cardConfig) && BattleCardClassification.IsGu(lower.cardConfig)
+            && lower.cardConfig.rarity == 2 && !higher.cardConfig.noUpgrade, "Gu upgrade inputs");
+        Check(!YuHePayload.ProtectedPair(higher, lower) && !YuHePayload.ProtectedPair(lower, higher), "Gu drag");
+        Check(CardItem.GetMiJuePillCardId(self, higher.cardConfig, lower.cardConfig) == 0
+           && CardItem.GetMiJuePillCardId(self, lower.cardConfig, higher.cardConfig) == 0, "Gu is not a recipe");
+        Check(CardItem.GetMiJuePillCardId(self, higher.cardConfig, higher.cardConfig) == 0, "duplicate Gu upgrade");
     }
 
     static void CheckCatnip(CardPanel cards)
@@ -229,6 +256,7 @@ public static class Rules
         CheckRecipe(self, rows, 36002, 2000015, Level.HuaShen);
         CheckRecipe(self, rows, 36003, 2000014, Level.HuaShen);
         CheckMaterials(cards);
+        CheckGu(self);
         CheckCatnip(cards);
         CheckCopyAndSort();
         stub.Cancel();

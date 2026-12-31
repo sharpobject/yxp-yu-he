@@ -130,12 +130,17 @@ internal static partial class YuHePayload
         return false;
     }
 
-    private static string WarningText(int attempt, bool craft, int cardId)
+    private static string WarningText(int attempt, bool craft, int cardId, LanguageType language)
     {
-        var language = InternalSettingsManager.settings.language;
         bool en = language == LanguageType.English, tw = language == LanguageType.繁體中文;
         string message;
-        if (cardId == Feather3)
+        if (cardId == Feather2)
+            message = en ? "Merge two level 2 Spirit Feathers into one level 3? Press OK again." :
+                tw ? "將兩張2級靈羽合成一張3級靈羽？再按一次確定。" : "将两张2级灵羽合成一张3级灵羽？再按一次确定。";
+        else if (cardId == Feather3 && attempt == 1)
+            message = en ? "Upgrading a level 1 card will spend a level 3 Spirit Feather." :
+                tw ? "升級1級卡牌將消耗一張3級靈羽。" : "升级1级卡牌将消耗一张3级灵羽。";
+        else if (cardId == Feather3)
             message = en ? "This upgrade will use a level 3 Spirit Feather." :
                 tw ? "本次升級將消耗一張3級靈羽。" : "本次升级将消耗一张3级灵羽。";
         else if (cardId == Catnip && attempt < 0)
@@ -180,7 +185,7 @@ internal static partial class YuHePayload
 
     private static void Warn(int attempt, bool craft, int cardId)
     {
-        HintMessagePanel.Show(WarningText(attempt, craft, cardId), HintLevel.Error);
+        HintMessagePanel.Show(WarningText(attempt, craft, cardId, InternalSettingsManager.settings.language), HintLevel.Error);
     }
 
     public static bool Protect(CardItem card, bool refine)
@@ -537,7 +542,7 @@ internal static partial class YuHePayload
         return card.cardInfo.id;
     }
 
-    private static int FindMaterial(BattlePanel battle, CardPanel cards, int output, out CardPosition zone, out int slot)
+    private static int FindMaterial(BattlePanel battle, CardPanel cards, int output, out CardPosition zone, out int slot, int targetId = 0)
     {
         zone = CardPosition.Hand;
         slot = -1;
@@ -558,7 +563,7 @@ internal static partial class YuHePayload
             {
                 int id = CardAt(battle, cards, z, i, out int index, out _);
                 if (id < 0) break;
-                if (id == Feather2 || (slot < 0 && id == Feather3))
+                if (id == Feather2 || (slot < 0 && id == Feather3 && targetId != Feather2))
                 {
                     zone = z;
                     slot = index;
@@ -585,10 +590,11 @@ internal static partial class YuHePayload
 
     private static void BuildUpgradeRows(CardPanel cards, int output, List<Row> rows)
     {
-        var battle = ILRPanelBase.FindILRPanel<BattlePanel>();
+        var battle = cards.m_BattlePanel;
         int cost = FindMaterial(battle, cards, output, out var costZone, out int costSlot);
         if (cost == 0) return;
-        if (cost == Feather3) Warn(attempt: 0, craft: false, cardId: Feather3);
+        bool reservedFeather = false;
+        int pairTargets = 0;
         var sources = UltimateSources();
         var last = output == Tea ? CardPosition.Used : CardPosition.DreamXiuWeiCunQu;
         for (var zone = CardPosition.Hand; zone <= last; zone++)
@@ -597,7 +603,15 @@ internal static partial class YuHePayload
             {
                 int id = CardAt(battle, cards, zone, i, out int slot, out int skin);
                 if (id < 0) break;
-                if ((zone == costZone && slot == costSlot) || !UpgradeTarget(id, cost)) continue;
+                if (output == Feather && id == Feather2)
+                {
+                    // Reserve the first level 2 for pairs, even if a level 3
+                    // in a higher-priority zone pays for ordinary upgrades.
+                    if (!reservedFeather) { reservedFeather = true; continue; }
+                    if (!UpgradeTarget(id, Feather2)) continue;
+                    pairTargets++;
+                }
+                else if ((zone == costZone && slot == costSlot) || !UpgradeTarget(id, cost)) continue;
                 if (zone != CardPosition.Hand && zone != CardPosition.Used)
                     skin = CardSkinModule.GetEquipedCardSkin(id);
                 var row = new Choice { id = id, skinId = skin };
@@ -607,6 +621,8 @@ internal static partial class YuHePayload
                 rows.Add(row);
             }
         }
+        if (cost == Feather3 && (pairTargets == 0 || rows.Count > pairTargets))
+            Warn(attempt: pairTargets == 0 ? 0 : 1, craft: false, cardId: Feather3);
     }
 
     // A pooled Insight cell can next display a hand card or a different picker.
@@ -798,6 +814,18 @@ internal static partial class YuHePayload
         return info.position == CardPosition.Hand && info.index == index && info.id == row.id ? card : null;
     }
 
+    private static void RefreshSelection(CardSelectionPanel panel, bool canConfirm)
+    {
+        panel.m_ConfirmButton.interactable = canConfirm;
+        panel.m_View.RefreshItems();
+    }
+
+    private static void CloseConfirmed(CardSelectionPanel panel)
+    {
+        panel.m_ConfirmButton.interactable = false;
+        panel.Hide();
+    }
+
     public static void Click(CardSelectionPanel panel, int index)
     {
         var rows = panel.m_ShowingCellDatas;
@@ -811,8 +839,7 @@ internal static partial class YuHePayload
         {
             for (int i = 0; i < rows.Count; i++)
                 if (i != index) ((Choice)rows[i]).selected = false;
-            panel.m_ConfirmButton.interactable = row.selected;
-            panel.m_View.RefreshItems();
+            RefreshSelection(panel, row.selected);
             return;
         }
         var hand = self.cardPanel.GetHandCards();
@@ -837,8 +864,7 @@ internal static partial class YuHePayload
             other.dim = !other.selected && (card == null || count == 2 ||
                 (count == 1 && Result(self, Output(panel), first, card) == 0));
         }
-        panel.m_ConfirmButton.interactable = count == 2;
-        panel.m_View.RefreshItems();
+        RefreshSelection(panel, count == 2);
     }
 
     private static void ConfirmUpgrade(CardSelectionPanel panel, PlayerSelfInfoItem self)
@@ -856,11 +882,20 @@ internal static partial class YuHePayload
         int slot = target.slot;
         int id = target.id;
         var cards = self.cardPanel;
-        int cost = FindMaterial(ILRPanelBase.FindILRPanel<BattlePanel>(), cards, Output(panel), out var costZone, out int costSlot);
-        panel.m_ConfirmButton.interactable = false;
-        panel.Hide();
+        int cost = FindMaterial(cards.m_BattlePanel, cards, Output(panel), out var costZone, out int costSlot, id);
         if (cost == 0 || (zone == costZone && slot == costSlot) || !UpgradeTarget(id, cost) ||
-            !FeatherUpgradePayload.Matches(cards, zone, slot, id) || !FeatherUpgradePayload.Matches(cards, costZone, costSlot, cost)) return;
+            !FeatherUpgradePayload.Matches(cards, zone, slot, id) || !FeatherUpgradePayload.Matches(cards, costZone, costSlot, cost))
+        {
+            panel.Hide();
+            return;
+        }
+        if (id == Feather2 && cost == Feather2 && confirmations == 0)
+        {
+            confirmations = 1;
+            Warn(attempt: 1, craft: false, cardId: Feather2);
+            return;
+        }
+        CloseConfirmed(panel);
         if (zone == CardPosition.Hand && costZone == CardPosition.Hand)
         {
             var hand = cards.GetHandCards();
@@ -914,8 +949,7 @@ internal static partial class YuHePayload
                 return;
             }
         }
-        panel.m_ConfirmButton.interactable = false;
-        panel.Hide();
+        CloseConfirmed(panel);
         if (result != 0) self.cardPanel.TryFuseHandCard(a, b, result);
     }
 }

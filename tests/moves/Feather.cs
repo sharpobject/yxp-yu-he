@@ -140,10 +140,12 @@ class Cases {
         _ => new CardOperationResp { operation = CardOperation.CardOperationXiuWeiCunQu }
     };
 
-    static void Exercise(CardPosition target, CardPosition cost, int id, int feather, bool empty = false) {
+    static void Exercise(CardPosition target, CardPosition cost, int id, int feather,
+                         bool empty = false, bool reverseSlots = false) {
         const int linked = 11000026;
         int t = target == Used ? 6 : target == Hand ? 2 : 1;
         int c = cost == Used ? 4 : cost == Hand ? 1 : 0;
+        if (reverseSlots) (t, c) = (c, t);
         var battle = ILRPanelBase.battle = new();
         var panel = battle.cards;
         // Use sparse deck slots and unrelated cards on both sides of a hand input.
@@ -158,6 +160,13 @@ class Cases {
         }
         Place(target, t, id);
         Place(cost, c, feather);
+        if (target == cost && id == feather) {
+            var manager = BattleManager.Instance = new();
+            var client = GameClientUtil.client = new();
+            FeatherUpgradePayload.Upgrade(panel, target, t, id, target, t, id);
+            if (client.sent.Count != 0 || BlockPanel.depth != 0 || manager.refreshes != 0 || panel.reloads != 1)
+                throw new Exception($"A single {target} slot cannot supply both Feathers");
+        }
         if (FeatherUpgradePayload.Matches(panel, target, t, id + 10000) ||
             FeatherUpgradePayload.Matches(panel, cost, 99, feather))
             throw new Exception("A replaced card or missing storage slot still matched");
@@ -230,7 +239,10 @@ class Cases {
                     case Reply.WrongTarget:
                         var wrong = new GameStatus { handCards = new(((GameStatus)reply).handCards) };
                         var next = steps[i + 1].move;
-                        wrong.handCards[kind == Reply.WrongSource ? next.Index : next.Slot] = 1000003;
+                        // A failed merge can leave the old Lv2 in the slot where
+                        // we expect the Lv3. Do not restore that stale copy.
+                        wrong.handCards[kind == Reply.WrongSource ? next.Index : next.Slot] =
+                            next.To != Hand && id == 10381 ? 10381 : 1000003;
                         reply = wrong;
                         break;
                     case Reply.WrongOperation:
@@ -274,10 +286,15 @@ class Cases {
         MoveHooks.Install(new Yx.ModSdk.ModContext());
         foreach (var target in zones)
         foreach (var cost in zones) {
-            if (target == Hand && cost == Hand) continue; // stock TryUpgradeHandCard
+            // Exercise the move sequencer with two identical IDs, including
+            // the cost on either side. The picker normally delegates two
+            // in-hand cards to the game's TryUpgradeHandCard.
+            Exercise(target, cost, 10381, 10381);
+            if (target == cost) Exercise(target, cost, 10381, 10381, reverseSlots: true);
+            if (target == Hand && cost == Hand) continue;
             Exercise(target, cost, 10000039, 10381);
             Exercise(target, cost, 11000025, 20381);
-            if (target != Hand && cost != Hand) Exercise(target, cost, 10381, 10381, true);
+            if (target != Hand && cost != Hand) Exercise(target, cost, 10381, 10381, empty: true);
         }
         Console.WriteLine($"Spirit Feather: {successes} upgrades, {failures} failed sends or missing replies, " +
                           $"{interruptions} round changes or reconnects, {mismatches} incorrect snapshots or operations");
